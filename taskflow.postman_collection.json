@@ -1,0 +1,340 @@
+{
+  "info": {
+    "name": "TaskFlow API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",    "value": "http://localhost:8080" },
+    { "key": "token",       "value": "" },
+    { "key": "project_id",  "value": "" },
+    { "key": "task_id",     "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));",
+            "const b = pm.response.json();",
+            "pm.test('has token', () => pm.expect(b.token).to.be.a('string'));",
+            "pm.collectionVariables.set('token', b.token);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"password123\"\n}" }
+          }
+        },
+        {
+          "name": "Register - validation error (empty fields)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));",
+            "pm.test('has fields', () => pm.expect(pm.response.json().fields).to.exist);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"\",\n  \"email\": \"\",\n  \"password\": \"x\"\n}" }
+          }
+        },
+        {
+          "name": "Register - duplicate email",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 or 409', () => pm.expect([400, 409]).to.include(pm.response.code));"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/auth/register",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"password123\"\n}" }
+          }
+        },
+        {
+          "name": "Login - seed user",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "const b = pm.response.json();",
+            "pm.test('has token', () => pm.expect(b.token).to.be.a('string'));",
+            "pm.collectionVariables.set('token', b.token);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"password123\"\n}" }
+          }
+        },
+        {
+          "name": "Login - wrong password",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401', () => pm.response.to.have.status(401));"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"wrongpassword\"\n}" }
+          }
+        },
+        {
+          "name": "Protected route - no token → 401",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401', () => pm.response.to.have.status(401));"
+          ]}}],
+          "request": { "method": "GET", "url": "{{base_url}}/projects" }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "Create project",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));",
+            "const b = pm.response.json();",
+            "pm.test('has id', () => pm.expect(b.id).to.be.a('string'));",
+            "pm.collectionVariables.set('project_id', b.id);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/projects",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"My First Project\",\n  \"description\": \"Testing TaskFlow\"\n}" }
+          }
+        },
+        {
+          "name": "Create project - missing name → 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/projects",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"description\": \"no name\"\n}" }
+          }
+        },
+        {
+          "name": "List projects",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('is array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+          ]}}],
+          "request": {
+            "method": "GET", "url": "{{base_url}}/projects",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Get project by ID",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "const b = pm.response.json();",
+            "pm.test('has tasks array', () => pm.expect(b.tasks).to.be.an('array'));",
+            "pm.test('correct id', () => pm.expect(b.id).to.eql(pm.collectionVariables.get('project_id')));"
+          ]}}],
+          "request": {
+            "method": "GET", "url": "{{base_url}}/projects/{{project_id}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Get project - not found → 404",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404', () => pm.response.to.have.status(404));"
+          ]}}],
+          "request": {
+            "method": "GET", "url": "{{base_url}}/projects/00000000-0000-0000-0000-999999999999",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Update project",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('name updated', () => pm.expect(pm.response.json().name).to.eql('Updated Name'));"
+          ]}}],
+          "request": {
+            "method": "PATCH", "url": "{{base_url}}/projects/{{project_id}}",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Name\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        {
+          "name": "Create task",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201', () => pm.response.to.have.status(201));",
+            "const b = pm.response.json();",
+            "pm.test('status is todo', () => pm.expect(b.status).to.eql('todo'));",
+            "pm.test('priority is high', () => pm.expect(b.priority).to.eql('high'));",
+            "pm.collectionVariables.set('task_id', b.id);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/projects/{{project_id}}/tasks",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Write tests\",\n  \"priority\": \"high\",\n  \"due_date\": \"2026-12-31\"\n}" }
+          }
+        },
+        {
+          "name": "Create task - missing title → 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));",
+            "pm.test('title error', () => pm.expect(pm.response.json().fields.title).to.exist);"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/projects/{{project_id}}/tasks",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"priority\": \"high\"\n}" }
+          }
+        },
+        {
+          "name": "Create task - invalid priority → 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ]}}],
+          "request": {
+            "method": "POST", "url": "{{base_url}}/projects/{{project_id}}/tasks",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Bad task\",\n  \"priority\": \"extreme\"\n}" }
+          }
+        },
+        {
+          "name": "List tasks",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('tasks is array', () => pm.expect(pm.response.json().tasks).to.be.an('array'));"
+          ]}}],
+          "request": {
+            "method": "GET", "url": "{{base_url}}/projects/{{project_id}}/tasks",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "List tasks - filter by status=todo",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "const tasks = pm.response.json().tasks;",
+            "tasks.forEach(t => pm.test('status is todo: ' + t.id, () => pm.expect(t.status).to.eql('todo')));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/projects/{{project_id}}/tasks?status=todo",
+              "query": [{ "key": "status", "value": "todo" }]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "List tasks - invalid status → 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/projects/{{project_id}}/tasks?status=flying",
+              "query": [{ "key": "status", "value": "flying" }]
+            },
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Update task - change status to in_progress",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('status updated', () => pm.expect(pm.response.json().status).to.eql('in_progress'));"
+          ]}}],
+          "request": {
+            "method": "PATCH", "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\"\n}" }
+          }
+        },
+        {
+          "name": "Update task - change to done",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200', () => pm.response.to.have.status(200));",
+            "pm.test('status done', () => pm.expect(pm.response.json().status).to.eql('done'));"
+          ]}}],
+          "request": {
+            "method": "PATCH", "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"done\",\n  \"priority\": \"low\"\n}" }
+          }
+        },
+        {
+          "name": "Update task - invalid status → 400",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400', () => pm.response.to.have.status(400));"
+          ]}}],
+          "request": {
+            "method": "PATCH", "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"flying\"\n}" }
+          }
+        },
+        {
+          "name": "Delete task",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('204', () => pm.response.to.have.status(204));"
+          ]}}],
+          "request": {
+            "method": "DELETE", "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Delete task again - not found → 404",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404', () => pm.response.to.have.status(404));"
+          ]}}],
+          "request": {
+            "method": "DELETE", "url": "{{base_url}}/tasks/{{task_id}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Delete project",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('204', () => pm.response.to.have.status(204));"
+          ]}}],
+          "request": {
+            "method": "DELETE", "url": "{{base_url}}/projects/{{project_id}}",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        }
+      ]
+    }
+  ]
+}

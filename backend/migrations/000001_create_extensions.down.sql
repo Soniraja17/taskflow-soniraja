@@ -1,0 +1,1 @@
+-- pgcrypto is safe to leave installed
